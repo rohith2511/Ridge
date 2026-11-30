@@ -1,45 +1,235 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# RIDGE 🎙️
+### From Idea to Income, in Your Own Voice.
 
-# Run and deploy your AI Studio app
+<p align="center">
+  <strong>One Voice Assistant. Two Business Journeys. Every Small Business.</strong>
+</p>
 
-This contains everything you need to run your app locally.
+<p align="center">
+  A multilingual, voice-first AI assistant designed to help aspiring entrepreneurs discover business opportunities and help existing small-business owners manage their daily operations — simply by speaking.
+</p>
 
-View your app in AI Studio: https://ai.studio/apps/d412a9f7-72e9-4623-b3cf-daa07c610a7e
+<p align="center">
+  🇮🇳 Tamil · Telugu · Hindi · English
+</p>
 
-## Run Locally
+---
 
-**Prerequisites:**  Node.js
+## 🌟 Overview
 
+Starting a small business should not require advanced technical knowledge, expensive software, or fluency in English.
 
-1. Install dependencies:
-   `npm install --legacy-peer-deps`
-2. Configure environment variables in `.env` (never expose `GEMINI_API_KEY` in frontend code):
-   - `GEMINI_API_KEY` — Google Gemini API key for server-side Live API ephemeral token minting (`ai.authTokens.create` on `v1alpha`), `gemini-3.8-live` audio streaming, `gemini-4-hydrogen` text fallback, `gemini-3.8-flash-lite-tts`, and `gemini-3.5-transcribe`.
-   - `APP_URL` — Public origin URL in production deployments.
-   - Without `GEMINI_API_KEY`, VelaVaani runs transparently in Demo Mode with deterministic local calculation and accessible text/transcript fallback.
-3. Run the development server:
-   `npm run dev`
-   Open `http://localhost:3000` (use `http://localhost:3000/?autostart=1` to jump directly into the workspace).
+Yet, many aspiring entrepreneurs struggle to identify the right business opportunity, estimate startup costs, and understand where to begin. Existing small-business owners often depend on notebooks and manual records to track their sales, expenses, inventory, and customer payments.
 
-## Multilingual Voice Assistant (Gemini Live API)
+**RIDGE aims to bridge this gap through one simple voice-first AI platform.**
 
-- **Supported Languages**: Tamil (`ta-IN`), English (`en-IN`), and Hindi (`hi-IN`), with user-controlled automatic language detection (`Auto-Detect: ON/OFF`) and manual language switching.
-- **Model & Audio Protocol**:
-  - Live Model: `gemini-3.8-live` via `@google/genai`
-  - Input Audio: 16 kHz mono 16-bit PCM (`audio/pcm;rate=16000`) captured via `AudioWorkletNode` (with `ScriptProcessorNode` fallback and automatic resampling)
-  - Output Audio: 24 kHz mono 16-bit PCM streamed in real time with `Stop`, `Repeat`, `Interrupt`, and `End Session` resource cleanup
-- **Security & Tenant Isolation**:
-  - `POST /api/voice/session` mints a short-lived, `businessId`-scoped session credential and, when `GEMINI_API_KEY` is configured, requests a constrained `v1alpha` Google Gemini Ephemeral Auth Token (`ai.authTokens.create`).
-  - Browser clients never receive the permanent `GEMINI_API_KEY`; they connect directly using the short-lived `auth_tokens/...` credential or fall back to the authenticated `/api/voice/live` WebSocket bridge.
-  - All financial calculations are executed deterministically in integer paise and require human confirmation before saving to the ledger.
+RIDGE connects two important business journeys:
 
-## Testing & Deployment
+- **START:** Helps people discover, evaluate, and plan a new business.
+- **MANAGE:** Helps existing business owners track and understand their daily business operations.
 
-- Run unit tests (including the 10-case multilingual voice test plan and audio PCM utilities):
-  `npx tsx --test src/**/*.test.ts`
-- Typecheck & production build:
-  `npm run lint && npm run build`
-- Start production server:
-  `npm run start`
+Users can interact with RIDGE in their preferred language and receive contextual assistance through natural voice conversations.
+
+> Our vision is simple: Make starting and running a small business as easy as talking in the language people speak at home.
+
+---
+
+## 💡 The Problem
+
+Millions of aspiring entrepreneurs and small-business owners face practical barriers:
+
+- They have skills and resources but do not know which business to start.
+- They lack access to personalised startup guidance.
+- Many small businesses still depend on notebooks and manual bookkeeping.
+- Tracking sales, expenses, customer dues, and inventory takes valuable time.
+- Traditional business software often expects users to type and navigate complex interfaces.
+- Language barriers make digital business tools difficult to adopt.
+
+The challenge is not a lack of ambition. It is the lack of accessible, practical and language-friendly business assistance.
+
+## 🚀 Our Solution
+
+RIDGE provides an AI-powered conversational interface that connects business discovery with everyday business management.
+
+### 1. START – Your AI Business Mentor
+
+For people who want to start a business but do not know where to begin.
+
+Users share their:
+
+- Skills and interests
+- Available investment
+- Location
+- Available time
+- Business preferences
+
+RIDGE helps them explore:
+
+- Suitable business ideas
+- Estimated startup investment
+- Required materials and equipment
+- Potential target customers
+- Possible risks and challenges
+- Step-by-step launch plans
+
+### 2. MANAGE – Your AI Business Assistant
+
+For people who already operate a small business.
+
+Users can interact with RIDGE through voice to manage:
+
+- Daily sales
+- Business expenses
+- Customer payments and outstanding dues
+- Inventory and stock
+- Purchases
+- Tailoring orders
+- Worker wages
+- Daily business summaries
+
+RIDGE aims to reduce manual record-keeping and make business information easier to understand.
+
+---
+
+## 🎙️ How RIDGE Works
+
+RIDGE follows a voice-first processing workflow.
+
+```text
+       USER SPEAKS
+             |
+             v
+     VOICE INPUT LAYER
+             |
+             v
+   SPEECH RECOGNITION
+             |
+             v
+    AI INTENT UNDERSTANDING
+             |
+             v
+    CONTEXT & VALIDATION
+             |
+             v
+    USER CONFIRMATION
+             |
+             v
+     SECURE BACKEND APIs
+             |
+             v
+    DATABASE & CALCULATION
+             |
+             v
+    AI RESPONSE GENERATION
+             |
+             v
+     SPOKEN RESPONSE
+```
+
+### Technical Workflow
+
+1. **Voice Capture:** The application captures the user's speech through the microphone.
+2. **Speech Processing:** Speech is converted into text using the configured speech-processing provider.
+3. **Intent Understanding:** The AI interprets the request and extracts relevant information such as transaction amounts, quantities, products and dates.
+4. **Context Validation:** The application checks the active business, available records, required fields and user permissions.
+5. **Confirmation:** Important business transactions are read back to the user and require explicit confirmation.
+6. **Backend Execution:** Validated actions are processed through secure backend services.
+7. **Data Processing:** Business records are stored and financial calculations are performed by application logic.
+8. **Voice Response:** Results are presented through text and spoken responses in the selected language.
+
+---
+
+## ✨ Core Features
+
+| Feature | Description |
+|---|---|
+| Multilingual Voice Interaction | Voice-based interaction in Tamil, Telugu, Hindi and English |
+| AI Business Discovery | Personalised business ideas based on skills, interests and budget |
+| Startup Planning | Estimated investment, resources and launch guidance |
+| Voice-Based Bookkeeping | Record sales and expenses through conversational commands |
+| Confirmation Before Saving | Important transactions require user confirmation |
+| Business Dashboard | View business performance and financial information |
+| Inventory Management | Track products and stock levels |
+| Customer Dues | Monitor pending customer payments |
+| Adaptive Business Setup | Configure business workflows according to business type |
+| Daily Voice Reports | Understand daily business activity through short spoken summaries |
+
+---
+
+## 🧠 What Makes RIDGE Different?
+
+### 1. Connected Business Journey
+
+RIDGE connects business discovery and business management within one platform.
+
+Information collected during startup planning can help configure the user's business workspace.
+
+### 2. Voice-First Experience
+
+Instead of navigating complex forms, users can communicate through natural conversations in familiar languages.
+
+### 3. Confirmation Before Saving
+
+RIDGE reads back important transaction details and asks for confirmation before executing them.
+
+This helps reduce errors caused by speech recognition mistakes.
+
+### 4. Reliable Financial Calculations
+
+AI interprets the user's request, while deterministic backend logic handles financial calculations.
+
+This separation improves the reliability of business records.
+
+### 5. Adaptive Business Management
+
+Different businesses require different workflows. RIDGE aims to adapt its workspace to the user's business requirements instead of forcing every business into the same structure.
+
+---
+
+## 🏗️ Technical Architecture
+
+RIDGE follows a modular architecture designed to separate conversational intelligence from business operations.
+
+```text
+                  RIDGE APPLICATION
+                         |
+              +----------+----------+
+              |                     |
+         START MODULE          MANAGE MODULE
+              |                     |
+              +----------+----------+
+                         |
+                 VOICE ASSISTANT
+                         |
+              SPEECH / AUDIO LAYER
+                         |
+                  AI PROCESSING
+                         |
+              INTENT & CONTEXT LAYER
+                         |
+                VALIDATION LAYER
+                         |
+                BACKEND SERVICES
+                         |
+             +-----------+-----------+
+             |                       |
+       BUSINESS LOGIC          DATABASE LAYER
+             |                       |
+       Financial Rules          Business Records
+       Transaction Rules        User Profiles
+       Inventory Rules          Sales & Expenses
+             |
+         AI RESPONSE
+             |
+        TEXT / SPEECH
+```
+
+### Technology and Integrations
+
+| Layer | Technology / Service | Purpose |
+|---|---|---|
+| Frontend | Existing web application framework | Responsive application interface |
+| Voice AI | Google Gemini Live API | Real-time conversational AI |
+| Speech Services | Browser speech APIs / optional Sarvam AI | Speech input and output |
+| Backend | Application backend services | Business logic and API execution |
+| Database | Firebase / configured database | Persistent business records
