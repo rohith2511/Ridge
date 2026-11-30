@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // VELAVAANI MULTI-TENANT & ROLE-BASED DATABASE SECURITY RULES
+    // Roles: OWNER | PARTNER | MANAGER | WORKER
+    // ========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function membershipDoc(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid));
+    }
+
+    function isActiveBusinessMember(businessId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)) &&
+        membershipDoc(businessId).data.membershipStatus == 'ACTIVE';
+    }
+
+    function hasBusinessRole(businessId, allowedRoles) {
+      return isActiveBusinessMember(businessId) &&
+        (membershipDoc(businessId).data.role in allowedRoles);
+    }
+
+    function hasExplicitPermission(businessId, permFlag) {
+      return isActiveBusinessMember(businessId) &&
+        membershipDoc(businessId).data.permissions[permFlag] == true;
+    }
+
+    // 1. Business Workspace Metadata
+    match /businesses/{businessId} {
+      allow read: if isActiveBusinessMember(businessId);
+      allow create: if isAuthenticated();
+      allow update, delete: if hasBusinessRole(businessId, ['OWNER']);
+
+      // 2. Team Members & Role Permissions (Only OWNER or authorized team admin can mutate)
+      match /members/{memberId} {
+        allow read: if isActiveBusinessMember(businessId) &&
+          (request.auth.uid == memberId || hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']));
+        allow create, update, delete: if hasBusinessRole(businessId, ['OWNER']) ||
+          hasExplicitPermission(businessId, 'canManageTeamAndPermissions');
+      }
+
+      // 3. Universal Financial Ledger & 7 Distinct Team Financial Records
+      // Workers NEVER have read/write access to business-wide financials, capital, or profit-sharing.
+      // Workers can only read their own personal wage, commission, or expense reimbursement records.
+      match /financialDistinctions/{recordId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER']) ||
+          hasExplicitPermission(businessId, 'canViewFullFinancials') ||
+          (isActiveBusinessMember(businessId) &&
+            resource.data.memberId == request.auth.uid &&
+            (resource.data.distinctionCategory in ['SALARY_AND_WAGES', 'COMMISSIONS', 'EXPENSE_REIMBURSEMENT']));
+
+        allow create: if
+          // Capital Invested & Business Loans: Owner or Partner with capital permission; never for WORKER recipient
+          (request.resource.data.distinctionCategory in ['CAPITAL_INVESTED', 'BUSINESS_LOAN'] &&
+            hasExplicitPermission(businessId, 'canManageCapitalAndLoans') &&
+            !(request.resource.data.memberRole == 'WORKER' && request.resource.data.distinctionCategory == 'CAPITAL_INVESTED')) ||
+          // Owner Withdrawals: strictly OWNER only
+          (request.resource.data.distinctionCategory == 'OWNER_WITHDRAWAL' &&
+            hasBusinessRole(businessId, ['OWNER'])) ||
+          // Partner Profit Distributions: strictly requires a documented agreed arrangement reference
+          (request.resource.data.distinctionCategory == 'PARTNER_PROFIT_DISTRIBUTION' &&
+            hasExplicitPermission(businessId, 'canManageProfitSharingAgreements') &&
+            request.resource.data.agreementReferenceCode is string &&
+            request.resource.data.agreementReferenceCode.size() > 3) ||
+          // Salary/Wages, Commissions & Reimbursements: requires Financial Write Authority
+          (request.resource.data.distinctionCategory in ['SALARY_AND_WAGES', 'COMMISSIONS', 'EXPENSE_REIMBURSEMENT'] &&
+            hasExplicitPermission(businessId, 'canApproveFinancialWrites'));
+
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      // 4. Documented Partner Profit-Sharing Agreements
+      match /profitSharingAgreements/{agreementId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER']);
+        allow create, update: if hasBusinessRole(businessId, ['OWNER']) &&
+          hasExplicitPermission(businessId, 'canManageProfitSharingAgreements');
+        allow delete: if false; // Immutable agreement history
+      }
+
+      // 5. Work Assignments (Workers can read own tasks and mark own tasks COMPLETED)
+      match /workAssignments/{taskId} {
+        allow read: if isActiveBusinessMember(businessId) &&
+          (resource.data.assignedMemberId == request.auth.uid ||
+            hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']));
+        allow create: if hasExplicitPermission(businessId, 'canAssignWorkAndVerifyTasks');
+        allow update: if hasExplicitPermission(businessId, 'canAssignWorkAndVerifyTasks') ||
+          (isActiveBusinessMember(businessId) &&
+            resource.data.assignedMemberId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAtLabel']));
+        allow delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+
+      // 6. Attendance Ledger (Only when attendance is enabled for member)
+      match /attendance/{attendanceId} {
+        allow read: if isActiveBusinessMember(businessId) &&
+          (resource.data.memberId == request.auth.uid ||
+            hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']));
+        allow create: if hasExplicitPermission(businessId, 'canRecordAttendanceForTeam') ||
+          (isActiveBusinessMember(businessId) &&
+            request.resource.data.memberId == request.auth.uid &&
+            membershipDoc(businessId).data.attendanceEnabled == true);
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+
+      // 7. Immutable Security & Financial Audit Log (Append-Only)
+      match /auditLogs/{auditId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER']);
+        allow create: if isActiveBusinessMember(businessId);
+        allow update, delete: if false;
+      }
+
+      // 8. Business-Isolated Voice Sessions, Conversations, Messages & Notifications
+      match /voiceSessions/{sessionId} {
+        allow read, create, update: if isActiveBusinessMember(businessId) &&
+          request.resource.data.businessId == businessId;
+        allow delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+
+      match /voiceConversations/{conversationId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create, update: if isActiveBusinessMember(businessId) &&
+          request.resource.data.businessId == businessId;
+        allow delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+
+        match /voiceMessages/{messageId} {
+          allow read, create: if isActiveBusinessMember(businessId);
+          allow update, delete: if false;
+        }
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create, update: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      // 9. Core Business Ledger, Inventory, CRM & Tailoring Records (RBAC + Tenant Isolated)
+      match /sales/{saleId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create: if hasExplicitPermission(businessId, 'canApproveFinancialWrites') &&
+          request.resource.data.businessId == businessId;
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']) ||
+          hasExplicitPermission(businessId, 'canViewFullFinancials');
+        allow create: if hasExplicitPermission(businessId, 'canApproveFinancialWrites') &&
+          request.resource.data.businessId == businessId;
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      match /purchases/{purchaseId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow create: if hasExplicitPermission(businessId, 'canApproveFinancialWrites') &&
+          request.resource.data.businessId == businessId;
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      match /payments/{paymentId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow create: if hasExplicitPermission(businessId, 'canApproveFinancialWrites') &&
+          request.resource.data.businessId == businessId;
+        allow update, delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      match /products/{productId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create, update: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      match /inventoryTransactions/{txId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']) &&
+          request.resource.data.businessId == businessId;
+        allow update, delete: if false;
+      }
+
+      match /customers/{customerId} {
+        allow read, create, update: if isActiveBusinessMember(businessId);
+        allow delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+
+      match /suppliers/{supplierId} {
+        allow read: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow create, update: if hasBusinessRole(businessId, ['OWNER', 'PARTNER', 'MANAGER']);
+        allow delete: if hasBusinessRole(businessId, ['OWNER']);
+      }
+
+      match /tailoringOrders/{orderId} {
+        allow read: if isActiveBusinessMember(businessId);
+        allow create, update: if isActiveBusinessMember(businessId) &&
+          request.resource.data.businessId == businessId;
+        allow delete: if hasBusinessRole(businessId, ['OWNER', 'MANAGER']);
+      }
+    }
+  }
+}

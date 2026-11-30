@@ -1,0 +1,6 @@
+{
+  "name": "VelaVaani",
+  "description": "Multilingual, voice-first AI startup and small-business operating system. One AI. Every Business. Every Voice.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

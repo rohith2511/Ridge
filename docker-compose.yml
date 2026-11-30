@@ -1,0 +1,20 @@
+services:
+  velavaani:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: velavaani-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - APP_URL=http://localhost:3000
+      # Optional: pass GEMINI_API_KEY from host env if available; app starts in Demo Mode without it
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
